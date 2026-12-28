@@ -6,8 +6,12 @@ sys.path += [os.path.join(root, 'python'), os.path.join(root, 'core/exadis/pytho
 import pyexadis
 from pyexadis_base import ExaDisNet, DisNetManager, NodeConstraints, CalForce, MobilityLaw
 
+kB = 1.380649e-23
+burgmag, Dv, c0, Omega, T = 2.55e-10, 1e-15, 1e-6, 1.18e-29, 600.0
+R, rd = 200.0, 1.0
 
-def make_loop(N=50, R=200.0, L=2000.0):
+
+def make_loop(N, L=2000.0):
     cell = pyexadis.Cell(h=L*np.eye(3), is_periodic=[0, 0, 0])
     th = 2*np.pi*np.arange(N)/N
     pos = np.array(cell.center()) + R*np.c_[np.cos(th), np.sin(th), np.zeros(N)]
@@ -21,23 +25,35 @@ def make_loop(N=50, R=200.0, L=2000.0):
     return DisNetManager(ExaDisNet(cell, nodes, np.array(segs)))
 
 
-def velocities(law, **kwargs):
-    state = {"burgmag": 2.55e-10, "mu": 54.6e9, "nu": 0.324, "a": 1.0,
+def loop_error(N):
+    state = {"burgmag": burgmag, "mu": 54.6e9, "nu": 0.324, "a": 1.0,
              "maxseg": 100.0, "minseg": 5.0, "applied_stress": np.zeros(6),
              "use_glide_planes": 0, "enforce_glide_planes": 0}
-    N = make_loop()
-    CalForce(state=state, force_mode='LineTension').NodeForce(N, state)
-    MobilityLaw(state=state, mobility_law=law, **kwargs).Mobility(N, state)
-    return state["nodevels"]
+    G = make_loop(N)
+    CalForce(state=state, force_mode='LineTension').NodeForce(G, state)
+    # Glide is made negligible: its (large) tangential velocity on this loop
+    # otherwise adds round-off noise to the (tiny) climb velocity
+    MobilityLaw(state=state, mobility_law='GLIDE_CLIMB_FFT', Mglide=1e-9, Dv=Dv, c0=c0,
+                Omega=Omega, T=T, a_climb=rd*np.exp(0.5), verbose=1).Mobility(G, state)
+
+    th = 2*np.pi*np.arange(N)/N
+    er = np.c_[np.cos(th), np.sin(th), np.zeros(N)]   # outward = climb direction
+    v = (state["nodevels"]*er).sum(axis=1)
+
+    # g = climb force per length / b_e, with b_e = 1
+    g = (state["nodeforces"]*er).sum(axis=1).mean() / (2*R*np.sin(np.pi/N))
+    v_exact = 2*np.pi*(Dv/burgmag**2)/np.log(8*R/rd) * (c0 - c0*np.exp(-g*Omega/(kB*T)))
+
+    error = np.abs(v/v_exact - 1).max()
+    print("N = %4d  v_cl = %.6e  exact = %.6e  error = %.3e" % (N, v.mean(), v_exact, error))
+    return error
 
 
 if __name__ == "__main__":
     pyexadis.initialize()
-    v_glide = velocities('GLIDE', Mglide=1.0)
-    v_climb = velocities('GLIDE_CLIMB_FFT', Mglide=1.0, Dv=1e-15, c0=1e-6,
-                         Omega=1.18e-29, T=600.0, a_climb=np.exp(0.5), verbose=1)
-    print("max |v| =", np.abs(v_glide).max())
-    print("max difference =", np.abs(v_climb - v_glide).max())
-    assert np.allclose(v_climb, v_glide, rtol=1e-12, atol=0.0)
+    errors = [loop_error(N) for N in (50, 100, 200, 400)]
+    ratios = [errors[i]/errors[i+1] for i in range(len(errors)-1)]
+    print("error ratios:", np.round(ratios, 2))
+    assert errors[-1] < 1e-5 and min(ratios) > 3.5
     print("PASS")
     pyexadis.finalize()
