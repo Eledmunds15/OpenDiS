@@ -35,7 +35,7 @@ if __name__ == "__main__":
     pyexadis.initialize()
     v_glide = velocities('GLIDE', Mglide=1.0)
     v_climb = velocities('GLIDE_CLIMB_FFT', Mglide=1.0, Dv=1e-15, c0=1e-6,
-                         Omega=1.18e-29, T=600.0, a_climb=np.exp(0.5))
+                         Omega=1.18e-29, T=600.0, a_climb=np.exp(0.5), verbose=1)
     print("max |v| =", np.abs(v_glide).max())
     print("max difference =", np.abs(v_climb - v_glide).max())
     assert np.allclose(v_climb, v_glide, rtol=1e-12, atol=0.0)
