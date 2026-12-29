@@ -28,7 +28,7 @@ def check(box, ngrid, rc):
     CalForce(state=state, force_mode='LineTension').NodeForce(G, state)
     MobilityLaw(state=state, mobility_law='GLIDE_CLIMB_FFT', Mglide=1e-9, Dv=test.Dv,
                 c0=test.c0, Omega=test.Omega, T=test.T, a_climb=10.0,
-                ngrid=ngrid, rc=rc, check_grid=1).Mobility(G, state)
+                ngrid=ngrid, rc=rc, near_factor=2, check_grid=1).Mobility(G, state)
 
 
 if __name__ == "__main__":

@@ -11,8 +11,8 @@ burgmag, Dv, c0, Omega, T = 2.55e-10, 1e-15, 1e-6, 1.18e-29, 600.0
 R, rd = 200.0, 1.0
 
 
-def make_loop(N, L=2000.0):
-    cell = pyexadis.Cell(h=L*np.eye(3), is_periodic=[0, 0, 0])
+def make_loop(N, L=2000.0, periodic=0):
+    cell = pyexadis.Cell(h=L*np.eye(3), is_periodic=[periodic]*3)
     th = 2*np.pi*np.arange(N)/N
     pos = np.array(cell.center()) + R*np.c_[np.cos(th), np.sin(th), np.zeros(N)]
     nodes = np.c_[pos, np.full(N, NodeConstraints.UNCONSTRAINED)]
