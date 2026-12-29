@@ -19,6 +19,10 @@ def check(L, ngrid):
     mobility.Mobility(G, state)
     seconds = time.time() - start
 
+    start = time.time()
+    mobility.Mobility(G, state)    # solves again, reusing the cached kernel
+    again = time.time() - start
+
     th = 2*np.pi*np.arange(N)/N
     er = np.c_[np.cos(th), np.sin(th), np.zeros(N)]
     v = (state["nodevels"]*er).sum(axis=1)
@@ -32,8 +36,8 @@ def check(L, ngrid):
     v_exact = v_inf * K/(K - corr)
 
     error = np.abs(v/v_exact - 1).max()
-    print("L = %6.0f  ngrid = %3d  v_cl = %.6e  exact = %.6e  (isolated %.6e)  error = %.3e  time = %.1f s"
-          % (L, ngrid, v.mean(), v_exact, v_inf, error, seconds), flush=True)
+    print("L = %6.0f  ngrid = %3d  v_cl = %.6e  exact = %.6e  (isolated %.6e)  error = %.3e  time = %.2f s, again %.2f s"
+          % (L, ngrid, v.mean(), v_exact, v_inf, error, seconds, again), flush=True)
     return error
 
 
